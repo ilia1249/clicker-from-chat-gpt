@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Кликер — готовая игра</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --panel:#0b1220;
+    --accent:#60a5fa;
+    --accent-2:#7c3aed;
+    --muted:#9ca3af;
+    --glass: rgba(255,255,255,0.04);
+    --glass-2: rgba(255,255,255,0.02);
+    --card: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    --radius:12px;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  html,body{height:100%; margin:0; background: radial-gradient(1200px 600px at 10% 10%, rgba(124,58,237,0.12), transparent),
+             radial-gradient(900px 400px at 90% 90%, rgba(96,165,250,0.06), transparent), var(--bg); color:#e6eef8;}
+  .wrap{max-width:1100px; margin:28px auto; padding:20px; display:grid; grid-template-columns: 1fr 360px; gap:18px;}
+  header{grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px}
+  header .title{display:flex; gap:12px; align-items:center;}
+  .logo{
+    width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;
+    box-shadow: 0 6px 30px rgba(124,58,237,0.18), inset 0 -6px 18px rgba(255,255,255,0.04);
+  }
+  h1{margin:0;font-size:20px;letter-spacing:0.2px}
+  p.lead{margin:0;color:var(--muted);font-size:13px}
+  .panel{
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:var(--radius); padding:18px; box-shadow: 0 6px 20px rgba(2,6,23,0.6);
+    border: 1px solid rgba(255,255,255,0.03);
+  }
+
+  /* main game area */
+  .game{
+    display:flex;flex-direction:column;gap:14px;
+  }
+  .score-row{display:flex;gap:12px;align-items:center;justify-content:space-between}
+  .score {
+    flex:1; background:var(--glass); border-radius:12px; padding:18px; display:flex; gap:14px; align-items:center;
+  }
+  .big-score{font-size:28px;font-weight:700;}
+  .per-sec{color:var(--muted);font-size:13px}
+  .click-area{
+    width:220px; height:220px; border-radius:50%; background: linear-gradient(180deg,#112036,#061026); display:flex;
+    align-items:center;justify-content:center; box-shadow: 0 12px 30px rgba(0,0,0,0.6), inset 0 -8px 30px rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.04); cursor:pointer; user-select:none; transition:transform 0.08s ease;
+  }
+  .click-area:active{transform:scale(0.98)}
+  .click-icon{font-size:40px; filter:drop-shadow(0 6px 16px rgba(96,165,250,0.12));}
+  .tiny{font-size:12px;color:var(--muted)}
+
+  /* shop */
+  .shop{display:flex;flex-direction:column;gap:10px;}
+  .shop h3{margin:0;font-size:16px}
+  .item{
+    display:flex; align-items:center; gap:12px; padding:10px; border-radius:10px; background:var(--glass-2);
+    border:1px solid rgba(255,255,255,0.02);
+  }
+  .item .meta{flex:1}
+  .item .meta .name{font-weight:700}
+  .item .meta .desc{font-size:12px;color:var(--muted)}
+  .item button{
+    padding:8px 12px;border-radius:8px;background:linear-gradient(180deg,var(--accent),var(--accent-2));
+    border:none;color:white;font-weight:700;cursor:pointer;
+  }
+  .item button:disabled{opacity:0.42; cursor:not-allowed; filter:grayscale(0.2)}
+
+  /* right column */
+  .right{display:flex;flex-direction:column;gap:12px;}
+  .stats{display:flex;gap:12px;flex-wrap:wrap}
+  .stat{flex:1;min-width:140px;padding:12px;border-radius:10px;background:var(--glass); text-align:center}
+  .controls{display:flex;gap:8px;align-items:center}
+  .control-btn{padding:8px 10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);cursor:pointer}
+  .small{font-size:12px;color:var(--muted)}
+  footer{grid-column:1/-1;text-align:center;color:var(--muted);font-size:12px;margin-top:6px}
+
+  /* responsive */
+  @media (max-width:900px){
+    .wrap{grid-template-columns: 1fr; padding:12px}
+    .click-area{width:180px;height:180px}
+  }
+
+  /* visual pop when coins gained */
+  .float {
+    position:fixed; pointer-events:none; font-weight:700; font-size:14px; color:#a7f3d0;
+    text-shadow:0 6px 20px rgba(0,0,0,0.6);
+    transform:translateY(0); transition: transform 700ms ease, opacity 700ms ease;
+  }
+
+  /* shop scrollbar */
+  .shop-scroll{max-height:440px; overflow:auto; padding-right:6px}
+  .muted-note{color:var(--muted); font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">
+      <div class="logo">CK</div>
+      <div>
+        <h1>Кликер — Нажимай и Улучшай!</h1>
+        <p class="lead">Нажимай на круг, покупай апгрейды и получай автоматический доход.</p>
+      </div>
+    </div>
+    <div class="tiny">Сохранение: <span id="saveStatus">вкл</span></div>
+  </header>
+
+  <main class="panel game">
+    <div class="score-row">
+      <div class="score">
+        <div>
+          <div class="tiny">Монет:</div>
+          <div class="big-score" id="score">0</div>
+          <div class="per-sec" id="perSec">0 в сек</div>
+        </div>
+        <div style="flex:0 0 18px"></div>
+        <div class="click-area" id="clickArea" title="Нажми!">
+          <div style="text-align:center">
+            <div class="click-icon">🟢</div>
+            <div class="tiny" style="margin-top:6px">Нажать</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <div class="panel" style="flex:1;min-width:240px">
+        <h3>Магазин</h3>
+        <div class="shop-scroll shop" id="shop"></div>
+      </div>
+      <div class="panel" style="width:260px">
+        <h3>Информация</h3>
+        <div style="margin-top:8px">
+          <div class="muted-note">Клик — базовая единица. Апгрейды повышают прибыль и добавляют автокликеры.</div>
+          <div style="height:10px"></div>
+          <div class="tiny">Всего кликов: <strong id="totalClicks">0</strong></div>
+          <div class="tiny">Уровень: <strong id="level">1</strong></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="panel right">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <h3 style="margin:0">Статистика</h3>
+      <div class="controls">
+        <button class="control-btn" id="resetBtn">Сброс</button>
+        <button class="control-btn" id="exportBtn">Экспорт</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="small">Монет</div>
+        <div id="statScore" style="font-weight:700;font-size:18px">0</div>
+      </div>
+      <div class="stat">
+        <div class="small">В секунду</div>
+        <div id="statPerSec" style="font-weight:700;font-size:18px">0</div>
+      </div>
+      <div class="stat">
+        <div class="small">Автокликеры</div>
+        <div id="statAuto" style="font-weight:700;font-size:18px">0</div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:8px">
+      <h3 style="margin:0 0 8px 0">Подсказки</h3>
+      <div class="tiny">Стоимость апгрейда растёт экспоненциально. Экономь монеты ради более дорогих апгрейдов.</div>
+    </div>
+  </aside>
+
+  <footer class="panel" style="display:flex;align-items:center;justify-content:space-between">
+    <div>Версия: 1.0 — Пример кликера</div>
+    <div class="tiny">Создано автоматически — можешь модифицировать код.</div>
+  </footer>
+</div>
+
+<script>
+/*
+  Простой кликер:
+  - score: текущее количество монет (float)
+  - clickPower: сколько даёт один клик
+  - autoUnits: массив апгрейдов (название, baseCost, productionPerSec, count)
+  - cost formula: cost = baseCost * 1.15^count (округляем)
+  - сохранение в localStorage (auto-save каждые 3 сек и при изменениях)
+*/
+
+(() => {
+  // --- игровое состояние ---
+  const state = {
+    score: 0,
+    clickPower: 1,
+    totalClicks: 0,
+    level: 1,
+    upgrades: [
+      { id:'cursor', name:'Курсор', desc:'+1 монету/сек', baseCost:15, prod:1, count:0 },
+      { id:'hand', name:'Рука', desc:'+5 монет/сек', baseCost:100, prod:5, count:0 },
+      { id:'factory', name:'Фабрика', desc:'+25 монет/сек', baseCost:1200, prod:25, count:0 },
+      { id:'mine', name:'Шахта', desc:'+150 монет/сек', baseCost:10000, prod:150, count:0 },
+      { id:'bank', name:'Банк', desc:'+1000 монет/сек', baseCost:120000, prod:1000, count:0 }
+    ],
+    lastTick: Date.now(),
+    autosave: true
+  };
+
+  // --- DOM ---
+  const el = {
+    score: document.getElementById('score'),
+    perSec: document.getElementById('perSec'),
+    clickArea: document.getElementById('clickArea'),
+    shop: document.getElementById('shop'),
+    totalClicks: document.getElementById('totalClicks'),
+    level: document.getElementById('level'),
+    statScore: document.getElementById('statScore'),
+    statPerSec: document.getElementById('statPerSec'),
+    statAuto: document.getElementById('statAuto'),
+    saveStatus: document.getElementById('saveStatus'),
+    resetBtn: document.getElementById('resetBtn'),
+    exportBtn: document.getElementById('exportBtn')
+  };
+
+  // --- helpers ---
+  function format(n){
+    if (n < 1000) return Math.round(n * 100) / 100;
+    const units = ['k','M','B','T','P'];
+    let i = -1;
+    while(n >= 1000 && i < units.length-1){
+      n /= 1000; i++;
+    }
+    return (Math.round(n*100)/100) + units[i];
+  }
+  function costFor(base, count){
+    return Math.floor(base * Math.pow(1.15, count));
+  }
+  function getPerSec(){
+    return state.upgrades.reduce((s,u)=> s + u.prod * u.count, 0);
+  }
+
+  // floating +gain visual
+  function floatGain(x,y,text){
+    const node = document.createElement('div');
+    node.className='float';
+    node.textContent = text;
+    document.body.appendChild(node);
+    node.style.left = (x - 20) + 'px';
+    node.style.top = (y - 10) + 'px';
+    requestAnimationFrame(()=> {
+      node.style.transform = 'translateY(-80px)';
+      node.style.opacity = '0';
+    });
+    setTimeout(()=> node.remove(), 900);
+  }
+
+  // --- render shop ---
+  function renderShop(){
+    el.shop.innerHTML = '';
+    state.upgrades.forEach(u => {
+      const item = document.createElement('div');
+      item.className = 'item';
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.innerHTML = `<div class="name">${u.name} <span style="font-weight:500;color:var(--muted);font-size:12px">×${u.count}</span></div>
+                        <div class="desc">${u.desc}</div>`;
+      const btn = document.createElement('button');
+      const curCost = costFor(u.baseCost, u.count);
+      btn.textContent = `${format(curCost)} 🪙`;
+      btn.disabled = state.score < curCost;
+      btn.addEventListener('click', ()=> buyUpgrade(u.id));
+      item.appendChild(meta);
+      item.appendChild(btn);
+      el.shop.appendChild(item);
+    });
+  }
+
+  // --- buy ---
+  function buyUpgrade(id){
+    const u = state.upgrades.find(x => x.id === id);
+    if(!u) return;
+    const cost = costFor(u.baseCost, u.count);
+    if(state.score >= cost){
+      state.score -= cost;
+      u.count += 1;
+      // small effect: each 10 upgrades increases click power slightly
+      if (u.count % 10 === 0) state.clickPower += Math.floor(u.prod/10) || 1;
+      save();
+      renderAll();
+      // visual
+      const rect = el.clickArea.getBoundingClientRect();
+      floatGain(rect.left + rect.width/2, rect.top, `- ${format(cost)}`);
+    }
+  }
+
+  // --- click action ---
+  el.clickArea.addEventListener('click', (ev) => {
+    state.score += state.clickPower;
+    state.totalClicks += 1;
+    // xp/level example: leveling by clicks (simple)
+    if (state.totalClicks % 50 === 0) state.level++;
+    save();
+    renderAll();
+    floatGain(ev.clientX, ev.clientY, `+ ${format(state.clickPower)}`);
+  });
+
+  // --- game tick (per-second generation) ---
+  function tick(){
+    const now = Date.now();
+    const dt = (now - state.lastTick) / 1000; // seconds
+    state.lastTick = now;
+    const perSec = getPerSec();
+    state.score += perSec * dt;
+    renderAll(false);
+  }
+  setInterval(tick, 100); // 10 times per second (smooth)
+
+  // --- rendering ---
+  function renderAll(renderShopFlag = true){
+    el.score.textContent = format(state.score);
+    const perSec = getPerSec();
+    el.perSec.textContent = `${format(perSec)} в сек`;
+    el.totalClicks.textContent = state.totalClicks;
+    el.level.textContent = state.level;
+    el.statScore.textContent = format(state.score);
+    el.statPerSec.textContent = `${format(perSec)}`;
+    el.statAuto.textContent = state.upgrades.reduce((s,u)=>s+u.count,0);
+    if(renderShopFlag) renderShop();
+  }
+
+  // --- save/load ---
+  const STORAGE_KEY = 'simple_clicker_save_v1';
+  function save(){
+    if (!state.autosave) return;
+    try{
+      const data = {
+        score: state.score,
+        clickPower: state.clickPower,
+        totalClicks: state.totalClicks,
+        level: state.level,
+        upgrades: state.upgrades.map(u => ({id:u.id,count:u.count})),
+        lastTick: Date.now()
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      el.saveStatus.textContent = 'вкл';
+    }catch(e){
+      console.warn('save failed', e);
+      el.saveStatus.textContent = 'ошибка';
+    }
+  }
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return;
+      const data = JSON.parse(raw);
+      state.score = data.score ?? state.score;
+      state.clickPower = data.clickPower ?? state.clickPower;
+      state.totalClicks = data.totalClicks ?? state.totalClicks;
+      state.level = data.level ?? state.level;
+      if(data.upgrades && Array.isArray(data.upgrades)){
+        data.upgrades.forEach(saved => {
+          const u = state.upgrades.find(x=>x.id===saved.id);
+          if(u) u.count = saved.count || 0;
+        });
+      }
+      state.lastTick = data.lastTick ?? Date.now();
+    }catch(e){
+      console.warn('load failed', e);
+    }
+  }
+
+  // auto-save every 3 seconds
+  setInterval(save, 3000);
+
+  // --- reset and export ---
+  el.resetBtn.addEventListener('click', () => {
+    if(!confirm('Сбросить прогресс? Это действие необратимо.')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    // reset state
+    state.score = 0; state.clickPower = 1; state.totalClicks = 0; state.level = 1;
+    state.upgrades.forEach(u=>u.count = 0);
+    renderAll();
+  });
+
+  el.exportBtn.addEventListener('click', () => {
+    const data = localStorage.getItem(STORAGE_KEY);
+    const blob = new Blob([data || ''], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'clicker_save.json'; document.body.appendChild(a); a.click();
+    a.remove(); URL.revokeObjectURL(url);
+  });
+
+  // keyboard shortcut: space to click
+  window.addEventListener('keydown', (e) => {
+    if(e.code === 'Space') {
+      e.preventDefault();
+      el.clickArea.click();
+    }
+  });
+
+  // first load
+  load();
+  renderAll();
+
+  // friendly tooltip for first-time user
+  if( state.totalClicks === 0 && state.score === 0 ){
+    setTimeout(()=> alert('Добро пожаловать! Нажми на зелёный круг или нажми пробел, чтобы кликнуть. Затем используй магазин, чтобы купить автопроизводство.'), 500);
+  }
+})();
+</script>
+</body>
+</html>
